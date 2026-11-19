@@ -33,6 +33,10 @@ type ContainerMountStatusSpec struct {
 	Error string `yaml:"error,omitempty" protobuf:"3"`
 	// Devices are the resolved devices, with host device nodes filled in. Only meaningful when Ready.
 	Devices []ResolvedDeviceSpec `yaml:"devices,omitempty" protobuf:"4"`
+	// StoppedBefore is the container's next instance generation as seen by the last MountController
+	// pass that found none of the container's instances running. Every generation below it had
+	// stopped by then, and the rest of this status was resolved knowing that.
+	StoppedBefore uint64 `yaml:"stoppedBefore,omitempty" protobuf:"5"`
 }
 
 // NewContainerMountStatus initializes a ContainerMountStatus resource.

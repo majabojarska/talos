@@ -8594,6 +8594,7 @@ ContainerMountStatusSpec is the spec for ContainerMountStatus.
 | mounts | [ResolvedMountSpec](#talos.resource.definitions.containers.ResolvedMountSpec) | repeated | Mounts are the resolved mounts, with host source paths filled in. Only meaningful when Ready. |
 | error | [string](#string) |  | Error describes why the mounts are not ready. |
 | devices | [ResolvedDeviceSpec](#talos.resource.definitions.containers.ResolvedDeviceSpec) | repeated | Devices are the resolved devices, with host device nodes filled in. Only meaningful when Ready. |
+| stopped_before | [uint64](#uint64) |  | StoppedBefore is the container's next instance generation as seen by the last MountController pass that found none of the container's instances running. Every generation below it had stopped by then, and the rest of this status was resolved knowing that. |
 
 
 

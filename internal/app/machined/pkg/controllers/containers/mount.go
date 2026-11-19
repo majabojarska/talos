@@ -66,6 +66,13 @@ func (ctrl *MountController) Inputs() []controller.Input {
 			Type:      containers.ContainerInstanceStatusType,
 			Kind:      controller.InputWeak,
 		},
+		// The next generation is reported back once no instance is running, which is what lets
+		// InstanceController start it.
+		{
+			Namespace: containers.NamespaceName,
+			Type:      containers.ContainerRunStatusType,
+			Kind:      controller.InputWeak,
+		},
 		{
 			Namespace: containers.NamespaceName,
 			Type:      containers.ContainerLifecycleType,
@@ -176,6 +183,14 @@ func (ctrl *MountController) reconcile(ctx context.Context, runtime controller.R
 		return fmt.Errorf("failed to list container specs: %w", err)
 	}
 
+	// Read before the live instances: InstanceController creates an instance before it advances the
+	// next generation, so a next generation read here belongs to an instance listed below if it is
+	// running.
+	nextGenerations, err := ctrl.nextGenerations(ctx, runtime)
+	if err != nil {
+		return err
+	}
+
 	live, err := ctrl.liveContainers(ctx, runtime)
 	if err != nil {
 		return err
@@ -227,6 +242,12 @@ func (ctrl *MountController) reconcile(ctx context.Context, runtime controller.R
 				res.TypedSpec().Devices = resolvedDevices
 				res.TypedSpec().Error = reason
 
+				// Only once nothing is running: this pass then saw every previous instance stopped,
+				// and resolved the mounts above knowing that.
+				if !isLive {
+					res.TypedSpec().StoppedBefore = nextGenerations[containerSpecID]
+				}
+
 				return nil
 			},
 		); err != nil {
@@ -258,6 +279,22 @@ func joinReasons(reason string, deviceReasons []string) string {
 	}
 
 	return strings.Join(deviceReasons, "; ")
+}
+
+// nextGenerations returns the generation of each container's next instance.
+func (ctrl *MountController) nextGenerations(ctx context.Context, reader controller.Reader) (map[string]uint64, error) {
+	runStatuses, err := safe.ReaderListAll[*containers.ContainerRunStatus](ctx, reader)
+	if err != nil {
+		return nil, fmt.Errorf("failed to list run statuses: %w", err)
+	}
+
+	next := make(map[string]uint64, runStatuses.Len())
+
+	for runStatus := range runStatuses.All() {
+		next[runStatus.Metadata().ID()] = runStatus.TypedSpec().NextGeneration
+	}
+
+	return next, nil
 }
 
 // liveContainers returns the containers which may still be using their mounts.

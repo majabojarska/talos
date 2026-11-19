@@ -991,7 +991,11 @@ type ContainerMountStatusSpec struct {
 	// Error describes why the mounts are not ready.
 	Error string `protobuf:"bytes,3,opt,name=error,proto3" json:"error,omitempty"`
 	// Devices are the resolved devices, with host device nodes filled in. Only meaningful when Ready.
-	Devices       []*ResolvedDeviceSpec `protobuf:"bytes,4,rep,name=devices,proto3" json:"devices,omitempty"`
+	Devices []*ResolvedDeviceSpec `protobuf:"bytes,4,rep,name=devices,proto3" json:"devices,omitempty"`
+	// StoppedBefore is the container's next instance generation as seen by the last MountController
+	// pass that found none of the container's instances running. Every generation below it had
+	// stopped by then, and the rest of this status was resolved knowing that.
+	StoppedBefore uint64 `protobuf:"varint,5,opt,name=stopped_before,json=stoppedBefore,proto3" json:"stopped_before,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1052,6 +1056,13 @@ func (x *ContainerMountStatusSpec) GetDevices() []*ResolvedDeviceSpec {
 		return x.Devices
 	}
 	return nil
+}
+
+func (x *ContainerMountStatusSpec) GetStoppedBefore() uint64 {
+	if x != nil {
+		return x.StoppedBefore
+	}
+	return 0
 }
 
 // ContainerNetworkSpec is the resolved network configuration.
@@ -2085,12 +2096,13 @@ const file_resource_definitions_containers_containers_proto_rawDesc = "" +
 	"\x04size\x18\x05 \x01(\x04R\x04size\x12\x18\n" +
 	"\aoptions\x18\x06 \x03(\tR\aoptions\x12\x1f\n" +
 	"\vvolume_name\x18\a \x01(\tR\n" +
-	"volumeName\"\xed\x01\n" +
+	"volumeName\"\x94\x02\n" +
 	"\x18ContainerMountStatusSpec\x12\x14\n" +
 	"\x05ready\x18\x01 \x01(\bR\x05ready\x12P\n" +
 	"\x06mounts\x18\x02 \x03(\v28.talos.resource.definitions.containers.ResolvedMountSpecR\x06mounts\x12\x14\n" +
 	"\x05error\x18\x03 \x01(\tR\x05error\x12S\n" +
-	"\adevices\x18\x04 \x03(\v29.talos.resource.definitions.containers.ResolvedDeviceSpecR\adevices\"9\n" +
+	"\adevices\x18\x04 \x03(\v29.talos.resource.definitions.containers.ResolvedDeviceSpecR\adevices\x12%\n" +
+	"\x0estopped_before\x18\x05 \x01(\x04R\rstoppedBefore\"9\n" +
 	"\x14ContainerNetworkSpec\x12!\n" +
 	"\fhost_network\x18\x01 \x01(\bR\vhostNetwork\"w\n" +
 	"\x16ContainerResourcesSpec\x12!\n" +

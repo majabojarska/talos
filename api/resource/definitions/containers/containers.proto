@@ -172,6 +172,10 @@ message ContainerMountStatusSpec {
   string error = 3;
   // Devices are the resolved devices, with host device nodes filled in. Only meaningful when Ready.
   repeated ResolvedDeviceSpec devices = 4;
+  // StoppedBefore is the container's next instance generation as seen by the last MountController
+  // pass that found none of the container's instances running. Every generation below it had
+  // stopped by then, and the rest of this status was resolved knowing that.
+  uint64 stopped_before = 5;
 }
 
 // ContainerNetworkSpec is the resolved network configuration.

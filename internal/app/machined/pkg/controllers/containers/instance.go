@@ -286,6 +286,18 @@ func (ctrl *InstanceController) reconcileInstance(
 		return waitingFor, optional.None[time.Duration](), ctrl.writeRunStatus(ctx, runtime, containerSpecID, runStatus)
 	}
 
+	// The resolution may predate the previous instance stopping, e.g. an unmount requested while it
+	// ran. MountController settles such volumes only once it sees the instance stopped, so a volume the
+	// container holds is trusted only from a pass made after that.
+	if holdsVolumes(resolved) && resolved.StoppedBefore < runStatus.NextGeneration {
+		logger.Debug("container is waiting on dependencies",
+			zap.String("container", containerSpecID),
+			zap.Strings("waitingFor", []string{"mounts"}),
+		)
+
+		return []string{"mounts"}, optional.None[time.Duration](), ctrl.writeRunStatus(ctx, runtime, containerSpecID, runStatus)
+	}
+
 	generation := runStatus.NextGeneration
 
 	if err := ctrl.createInstanceSpec(ctx, runtime, containerSpec, generation, runStatus.ExecutionHash, imageDigest, resolved); err != nil {
@@ -540,6 +552,12 @@ func (ctrl *InstanceController) reconcileExistingInstance(
 	}
 
 	return true, nil, optional.None[time.Duration](), nil
+}
+
+// holdsVolumes reports whether MountController holds a block volume for the resolved mounts or devices.
+func holdsVolumes(resolved containers.ContainerMountStatusSpec) bool {
+	return slices.ContainsFunc(resolved.Mounts, func(m containers.ResolvedMountSpec) bool { return m.VolumeID != "" }) ||
+		slices.ContainsFunc(resolved.Devices, func(d containers.ResolvedDeviceSpec) bool { return d.VolumeID != "" })
 }
 
 // finishedInstanceStatus returns the status of an instance which has finished, nil while it hasn't.
