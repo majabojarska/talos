@@ -2874,29 +2874,7 @@ func (suite *ContainersSuite) TestAllowMachinedAPICall() {
 	tag := version.Messages[0].GetVersion().GetTag()
 	suite.Require().NotEmpty(tag)
 
-	request, err := grpcUnaryRequest("/machine.MachineService/Version", role.Reader)
-	suite.Require().NoError(err)
-
-	// The image has no gRPC client, so the request is pre-rendered and replayed with socat. Keeping
-	// the write side open past the response (a denial comes after unix.PIDTimeout) stops the server
-	// from seeing a half-closed connection and dropping the call; the response is binary, so it is
-	// made printable for the log, where the version tag shows up as is in a successful one.
-	//
-	// How long the response takes is not known up front, and nothing in the shell can tell a complete
-	// one from the frames which precede it, so the call is repeated with a longer wait each time
-	// until the tag shows up: a loaded node costs time rather than the test.
-	script := fmt.Sprintf(
-		`for wait in 10 30 60; do
-  out=$( (echo '%s' | base64 -d; sleep $wait) | timeout $((wait + 5)) socat - UNIX-CONNECT:%s | tr -c ' -~' '.')
-  echo "CALL wait=$wait out=$out"
-  case "$out" in *'%s'*) break ;; esac
-done
-echo CALL_DONE
-sleep 3600`,
-		base64.StdEncoding.EncodeToString(request),
-		constants.MachineSocketPath,
-		tag,
-	)
+	script := suite.machinedAPICallScript(tag)
 
 	doc := suite.socatContainer(name, script)
 	doc.SecurityConfig = &containercfg.ContainerSecurity{
@@ -2912,6 +2890,36 @@ sleep 3600`,
 
 	suite.Assert().Contains(logs, tag,
 		"the container could not call the machined API (expected version %q in the response): %s", tag, logs)
+}
+
+// machinedAPICallScript renders the shell script which calls the machined API over the socket from a
+// socatContainer, printing the response, and CALL_DONE when finished. The response carries tag if the
+// call was admitted.
+//
+// The image has no gRPC client, so the request is pre-rendered and replayed with socat. Keeping
+// the write side open past the response (a denial comes after unix.PIDTimeout) stops the server
+// from seeing a half-closed connection and dropping the call; the response is binary, so it is
+// made printable for the log, where the version tag shows up as is in a successful one.
+//
+// How long the response takes is not known up front, and nothing in the shell can tell a complete
+// one from the frames which precede it, so the call is repeated with a longer wait each time
+// until the tag shows up: a loaded node costs time rather than the test.
+func (suite *ContainersSuite) machinedAPICallScript(tag string) string {
+	request, err := grpcUnaryRequest("/machine.MachineService/Version", role.Reader)
+	suite.Require().NoError(err)
+
+	return fmt.Sprintf(
+		`for wait in 10 30 60; do
+  out=$( (echo '%s' | base64 -d; sleep $wait) | timeout $((wait + 5)) socat - UNIX-CONNECT:%s | tr -c ' -~' '.')
+  echo "CALL wait=$wait out=$out"
+  case "$out" in *'%s'*) break ;; esac
+done
+echo CALL_DONE
+sleep 3600`,
+		base64.StdEncoding.EncodeToString(request),
+		constants.MachineSocketPath,
+		tag,
+	)
 }
 
 // grpcUnaryRequest renders a complete HTTP/2 client stream for a single unary gRPC call to method

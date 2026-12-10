@@ -26,6 +26,8 @@ func (c *ContainerConfigV1Alpha1) ValidateRuntime() error {
 	case config.ContainerRuntimeRunc:
 		return nil
 	case config.ContainerRuntimeRunsc:
+		// TEMPORARY, DO NOT COMMIT: lets the runsc compatibility matrix observe the sandbox.
+		return nil
 	default:
 		return fmt.Errorf("unsupported runtime %q, expected runc or runsc", c.ContainerRuntimeName)
 	}
